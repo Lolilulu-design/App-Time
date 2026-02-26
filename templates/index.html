@@ -31,6 +31,7 @@
               ＋
             </button>
           </div>
+          <p class="selector-hint">Click to select for next timer</p>
 
           <!-- Inline add/edit form (hidden by default) -->
           <form class="inline-form hidden" id="project-form">
@@ -76,10 +77,6 @@
               placeholder="Task name"
               autocomplete="off"
             />
-            <select id="task-form-project">
-              <option value="">No project</option>
-              <!-- populated by JS -->
-            </select>
             <button type="submit" class="btn-sm btn-primary">Save</button>
             <button
               type="button"
@@ -102,7 +99,9 @@
       <main class="panel panel-centre">
         <!-- IDLE state -->
         <div id="timer-idle" class="timer-state">
-          <p class="timer-hint">Click a task to start tracking</p>
+          <p class="timer-hint">
+            Select a project (optional), then click a task to start
+          </p>
         </div>
 
         <!-- ACTIVE state (running or paused) -->

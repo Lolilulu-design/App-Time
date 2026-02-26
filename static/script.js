@@ -9,12 +9,17 @@
 // State
 // ----------------------------------------------------------------
 let projects = []; // [{id, name}]
-let tasks = []; // [{id, name, project_id, project_name}]
-let timerState = { status: "idle", entry: null, task: null, paused_at: null };
+let tasks = []; // [{id, name}]
+let timerState = {
+  status: "idle",
+  entry: null,
+  task: null,
+  project: null,
+  paused_at: null,
+};
+let selectedProjectId = null; // project chosen in the left panel for next timer
 
 let tickInterval = null; // setInterval handle for live clock
-let timerStartMs = null; // Date.now() when entry started (ms)
-let accumulatedMs = 0; // already-recorded paused seconds * 1000
 
 // ----------------------------------------------------------------
 // Helpers
@@ -67,15 +72,19 @@ function renderProjects() {
   const list = document.getElementById("project-list");
   list.innerHTML = "";
 
-  if (projects.length === 0) {
-    list.innerHTML =
-      '<li class="item-row" style="color:var(--text-muted);cursor:default;">No projects yet</li>';
-    return;
-  }
+  // "No project" deselect option
+  const noneItem = document.createElement("li");
+  noneItem.className =
+    "item-row" + (selectedProjectId === null ? " selected" : "");
+  noneItem.dataset.selectId = "none";
+  noneItem.innerHTML = `<span class="item-name" style="color:var(--text-muted);font-style:italic;">No project</span>`;
+  list.appendChild(noneItem);
+
+  if (projects.length === 0) return;
 
   projects.forEach((p) => {
     const li = document.createElement("li");
-    li.className = "item-row";
+    li.className = "item-row" + (selectedProjectId === p.id ? " selected" : "");
     li.dataset.id = p.id;
     li.innerHTML = `
       <span class="item-name">${escHtml(p.name)}</span>
@@ -84,19 +93,6 @@ function renderProjects() {
         <button class="btn-row-icon del"  data-id="${p.id}" title="Delete">🗑️</button>
       </span>`;
     list.appendChild(li);
-  });
-}
-
-function populateProjectDropdown() {
-  const sel = document.getElementById("task-form-project");
-  const current = sel.value;
-  sel.innerHTML = '<option value="">No project</option>';
-  projects.forEach((p) => {
-    const opt = document.createElement("option");
-    opt.value = p.id;
-    opt.textContent = p.name;
-    if (String(p.id) === current) opt.selected = true;
-    sel.appendChild(opt);
   });
 }
 
@@ -126,7 +122,6 @@ function renderTasks() {
 
     li.innerHTML = `
       <span class="item-name">${escHtml(t.name)}</span>
-      ${t.project_name ? `<span class="item-badge">${escHtml(t.project_name)}</span>` : ""}
       <span class="item-actions">
         <button class="btn-row-icon edit" data-id="${t.id}" title="Edit">✏️</button>
         <button class="btn-row-icon del"  data-id="${t.id}" title="Delete">🗑️</button>
@@ -195,10 +190,8 @@ function renderTimerState() {
   // Task / project labels
   document.getElementById("timer-task-label").textContent =
     timerState.task.name;
-  document.getElementById("timer-project-label").textContent = timerState.task
-    .project_name
-    ? timerState.task.project_name
-    : "";
+  document.getElementById("timer-project-label").textContent =
+    timerState.project ? timerState.project.name : "";
 
   // Started-at label
   const startedAt = parseLocalDatetime(timerState.entry.started_at);
@@ -273,7 +266,6 @@ async function loadAll() {
     api("GET", "/api/timer/state"),
   ]);
   renderProjects();
-  populateProjectDropdown();
   renderTasks();
   renderTimerState();
   await loadReport();
@@ -316,11 +308,8 @@ document
         await api("POST", "/api/projects", { name });
       }
       hideProjectForm();
-      [projects] = await Promise.all([api("GET", "/api/projects")]);
-      tasks = await api("GET", "/api/tasks"); // task project_name may have changed
+      projects = await api("GET", "/api/projects");
       renderProjects();
-      populateProjectDropdown();
-      renderTasks();
     } catch (err) {
       alert(err.message);
     }
@@ -329,12 +318,10 @@ document
 // ----------------------------------------------------------------
 // FORMS — Tasks
 // ----------------------------------------------------------------
-function showTaskForm(id = null, name = "", projectId = "") {
+function showTaskForm(id = null, name = "") {
   const form = document.getElementById("task-form");
   document.getElementById("task-form-id").value = id || "";
   document.getElementById("task-form-name").value = name;
-  populateProjectDropdown();
-  document.getElementById("task-form-project").value = projectId || "";
   form.classList.remove("hidden");
   document.getElementById("task-form-name").focus();
 }
@@ -355,13 +342,12 @@ document.getElementById("task-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = document.getElementById("task-form-id").value;
   const name = document.getElementById("task-form-name").value.trim();
-  const projectId = document.getElementById("task-form-project").value || null;
   if (!name) return;
   try {
     if (id) {
-      await api("PUT", `/api/tasks/${id}`, { name, project_id: projectId });
+      await api("PUT", `/api/tasks/${id}`, { name });
     } else {
-      await api("POST", "/api/tasks", { name, project_id: projectId });
+      await api("POST", "/api/tasks", { name });
     }
     hideTaskForm();
     tasks = await api("GET", "/api/tasks");
@@ -406,6 +392,7 @@ document.getElementById("confirm-cancel").addEventListener("click", () => {
 document.getElementById("project-list").addEventListener("click", async (e) => {
   const editBtn = e.target.closest(".btn-row-icon.edit");
   const delBtn = e.target.closest(".btn-row-icon.del");
+  const row = e.target.closest(".item-row");
 
   if (editBtn) {
     e.stopPropagation();
@@ -420,18 +407,28 @@ document.getElementById("project-list").addEventListener("click", async (e) => {
     const id = Number(delBtn.dataset.id);
     const p = projects.find((x) => x.id === id);
     const ok = await showConfirm(
-      `Delete project "${p?.name}"? All associated tasks and their time entries will also be deleted.`,
+      `Delete project "${p?.name}"? Time entries recorded under this project will have their project removed.`,
     );
     if (!ok) return;
+    if (selectedProjectId === id) selectedProjectId = null;
     await api("DELETE", `/api/projects/${id}`);
     projects = await api("GET", "/api/projects");
-    tasks = await api("GET", "/api/tasks");
     timerState = await api("GET", "/api/timer/state");
     renderProjects();
-    populateProjectDropdown();
-    renderTasks();
     renderTimerState();
     await loadReport();
+    return;
+  }
+
+  // Click row = select this project as context for next timer
+  if (row) {
+    if (row.dataset.selectId === "none") {
+      selectedProjectId = null;
+    } else {
+      const id = Number(row.dataset.id);
+      selectedProjectId = selectedProjectId === id ? null : id;
+    }
+    renderProjects();
   }
 });
 
@@ -444,7 +441,7 @@ document.getElementById("task-list").addEventListener("click", async (e) => {
     e.stopPropagation();
     const id = Number(editBtn.dataset.id);
     const t = tasks.find((x) => x.id === id);
-    if (t) showTaskForm(t.id, t.name, t.project_id || "");
+    if (t) showTaskForm(t.id, t.name);
     return;
   }
 
@@ -465,10 +462,13 @@ document.getElementById("task-list").addEventListener("click", async (e) => {
     return;
   }
 
-  // Click row = start timer for this task
+  // Click row = start timer for this task, using the currently selected project
   if (row && !editBtn && !delBtn) {
     const id = Number(row.dataset.id);
-    timerState = await api("POST", "/api/timer/start", { task_id: id });
+    timerState = await api("POST", "/api/timer/start", {
+      task_id: id,
+      project_id: selectedProjectId,
+    });
     renderTasks();
     renderTimerState();
     await loadReport();

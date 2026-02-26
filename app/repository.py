@@ -64,22 +64,20 @@ def delete_project(project_id):
 def get_all_tasks():
     conn = get_connection()
     rows = conn.execute("""
-        SELECT t.id, t.name, t.project_id, t.created_at,
-               p.name AS project_name
-        FROM tasks t
-        LEFT JOIN projects p ON t.project_id = p.id
-        ORDER BY p.name NULLS LAST, t.name
+        SELECT id, name, created_at
+        FROM tasks
+        ORDER BY name
     """).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
 
-def create_task(name, project_id=None):
+def create_task(name):
     conn = get_connection()
     with conn:
         cur = conn.execute(
-            "INSERT INTO tasks (name, project_id) VALUES (?, ?)",
-            (name.strip(), project_id)
+            "INSERT INTO tasks (name) VALUES (?)",
+            (name.strip(),)
         )
         task_id = cur.lastrowid
     conn.close()
@@ -88,23 +86,20 @@ def create_task(name, project_id=None):
 
 def get_task(task_id):
     conn = get_connection()
-    row = conn.execute("""
-        SELECT t.id, t.name, t.project_id, t.created_at,
-               p.name AS project_name
-        FROM tasks t
-        LEFT JOIN projects p ON t.project_id = p.id
-        WHERE t.id = ?
-    """, (task_id,)).fetchone()
+    row = conn.execute(
+        "SELECT id, name, created_at FROM tasks WHERE id = ?",
+        (task_id,)
+    ).fetchone()
     conn.close()
     return _row_to_dict(row)
 
 
-def update_task(task_id, name, project_id):
+def update_task(task_id, name):
     conn = get_connection()
     with conn:
         conn.execute(
-            "UPDATE tasks SET name = ?, project_id = ? WHERE id = ?",
-            (name.strip(), project_id, task_id)
+            "UPDATE tasks SET name = ? WHERE id = ?",
+            (name.strip(), task_id)
         )
     conn.close()
     return get_task(task_id)
@@ -145,7 +140,7 @@ def _get_entry(conn, entry_id):
     ).fetchone()
 
 
-def start_timer(task_id):
+def start_timer(task_id, project_id=None):
     """Stop any running timer and start a new one for task_id."""
     now = _now_str()
     conn = get_connection()
@@ -157,8 +152,8 @@ def start_timer(task_id):
 
         # Create new entry
         cur = conn.execute(
-            "INSERT INTO time_entries (task_id, started_at) VALUES (?, ?)",
-            (task_id, now)
+            "INSERT INTO time_entries (task_id, project_id, started_at) VALUES (?, ?, ?)",
+            (task_id, project_id, now)
         )
         new_entry_id = cur.lastrowid
         _set_app_state(conn, new_entry_id, None)
@@ -239,20 +234,25 @@ def stop_timer():
 
 
 def get_timer_state():
-    """Return full current timer state including task details."""
+    """Return full current timer state including task and project details."""
     conn = get_connection()
     state = _row_to_dict(conn.execute("SELECT * FROM app_state WHERE id = 1").fetchone())
 
     if not state['active_entry_id']:
         conn.close()
-        return {'status': 'idle', 'entry': None, 'task': None}
+        return {'status': 'idle', 'entry': None, 'task': None, 'project': None}
 
     entry = _row_to_dict(_get_entry(conn, state['active_entry_id']))
-    task = _row_to_dict(conn.execute("""
-        SELECT t.id, t.name, t.project_id, p.name AS project_name
-        FROM tasks t LEFT JOIN projects p ON t.project_id = p.id
-        WHERE t.id = ?
-    """, (entry['task_id'],)).fetchone())
+    task = _row_to_dict(conn.execute(
+        "SELECT id, name FROM tasks WHERE id = ?",
+        (entry['task_id'],)
+    ).fetchone())
+    project = None
+    if entry.get('project_id'):
+        project = _row_to_dict(conn.execute(
+            "SELECT id, name FROM projects WHERE id = ?",
+            (entry['project_id'],)
+        ).fetchone())
     conn.close()
 
     status = 'paused' if state['paused_at'] else 'running'
@@ -260,6 +260,7 @@ def get_timer_state():
         'status': status,
         'entry': entry,
         'task': task,
+        'project': project,
         'paused_at': state['paused_at']
     }
 
@@ -271,13 +272,12 @@ def get_timer_state():
 def get_today_report():
     conn = get_connection()
 
-    # Per task
+    # Per task (aggregate across all project contexts for that task)
     per_task = conn.execute("""
         SELECT
             t.id AS task_id,
             t.name AS task,
-            COALESCE(p.name, '') AS project,
-            t.project_id,
+            COALESCE(GROUP_CONCAT(p.name, ', '), '') AS project,
             SUM(
                 (JULIANDAY(COALESCE(e.stopped_at, datetime('now')))
                  - JULIANDAY(e.started_at)) * 86400
@@ -285,9 +285,9 @@ def get_today_report():
             ) AS total_seconds
         FROM time_entries e
         JOIN tasks t ON e.task_id = t.id
-        LEFT JOIN projects p ON t.project_id = p.id
+        LEFT JOIN projects p ON e.project_id = p.id
         WHERE DATE(e.started_at) = DATE('now')
-        GROUP BY t.id, t.name, p.name
+        GROUP BY t.id, t.name
         ORDER BY total_seconds DESC
     """).fetchall()
 
@@ -302,9 +302,9 @@ def get_today_report():
             ) AS total_seconds
         FROM time_entries e
         JOIN tasks t ON e.task_id = t.id
-        LEFT JOIN projects p ON t.project_id = p.id
+        LEFT JOIN projects p ON e.project_id = p.id
         WHERE DATE(e.started_at) = DATE('now')
-        GROUP BY p.id, p.name
+        GROUP BY e.project_id, p.name
         ORDER BY total_seconds DESC
     """).fetchall()
 

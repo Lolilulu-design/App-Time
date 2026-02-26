@@ -180,6 +180,14 @@ body {
   font-weight: 600;
 }
 
+.item-row.selected {
+  background: var(--bg);
+  font-weight: 600;
+  color: var(--accent);
+  border-left: 3px solid var(--accent);
+  padding-left: 5px;
+}
+
 .item-name {
   flex: 1;
   overflow: hidden;
@@ -282,27 +290,34 @@ body {
   background: var(--bg);
 }
 .btn-pause {
-  background: var(--pause-color);
-  color: #fff;
+  background: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #c4b5fd;
+  border-radius: 999px;
 }
 .btn-pause:hover {
-  background: #b45309;
+  background: #ddd6fe;
+  border-color: #a78bfa;
 }
 .btn-resume {
-  background: var(--accent);
-  color: #fff;
+  background: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #c4b5fd;
+  border-radius: 999px;
 }
 .btn-resume:hover {
-  background: var(--accent-hover);
+  background: #ddd6fe;
+  border-color: #a78bfa;
 }
 .btn-stop {
-  background: transparent;
-  border: 1px solid var(--danger);
-  color: var(--danger);
+  background: #faf5ff;
+  border: 1px solid #c4b5fd;
+  color: #7c3aed;
+  border-radius: 999px;
 }
 .btn-stop:hover {
-  background: var(--danger);
-  color: #fff;
+  background: #ede9fe;
+  border-color: #a78bfa;
 }
 
 .btn-sm {
@@ -415,7 +430,7 @@ body {
 }
 
 .timer-display.paused {
-  color: var(--pause-color);
+  color: #7c3aed;
 }
 
 .timer-controls {
@@ -546,4 +561,10 @@ body {
 ============================================================ */
 .hidden {
   display: none !important;
+}
+.selector-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  font-style: italic;
 }

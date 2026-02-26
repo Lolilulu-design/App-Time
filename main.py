@@ -78,12 +78,11 @@ def list_tasks():
 def create_task():
     data = request.get_json()
     name = (data or {}).get('name', '').strip()
-    project_id = (data or {}).get('project_id')
     if not name:
         abort(400, 'name is required')
     if len(name) > 50:
         abort(400, 'name must be 50 characters or fewer')
-    task = repo.create_task(name, project_id)
+    task = repo.create_task(name)
     return jsonify(task), 201
 
 
@@ -91,12 +90,11 @@ def create_task():
 def update_task(task_id):
     data = request.get_json()
     name = (data or {}).get('name', '').strip()
-    project_id = data.get('project_id') if data else None
     if not name:
         abort(400, 'name is required')
     if len(name) > 50:
         abort(400, 'name must be 50 characters or fewer')
-    task = repo.update_task(task_id, name, project_id)
+    task = repo.update_task(task_id, name)
     if not task:
         abort(404)
     return jsonify(task)
@@ -121,9 +119,10 @@ def timer_state():
 def start_timer():
     data = request.get_json()
     task_id = (data or {}).get('task_id')
+    project_id = (data or {}).get('project_id')
     if not task_id:
         abort(400, 'task_id is required')
-    return jsonify(repo.start_timer(task_id))
+    return jsonify(repo.start_timer(task_id, project_id))
 
 
 @app.route('/api/timer/pause', methods=['POST'])
