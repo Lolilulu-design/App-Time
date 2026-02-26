@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>App-Time</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <!-- ================================================================
+       TOP BAR
+  ================================================================ -->
+    <header class="topbar">
+      <span class="topbar-title">App-Time</span>
+      <span id="current-date" class="topbar-date"></span>
+    </header>
+
+    <!-- ================================================================
+       MAIN LAYOUT
+  ================================================================ -->
+    <div class="layout">
+      <!-- ---------------------------------------------------------------
+         LEFT PANEL — Projects & Tasks
+    --------------------------------------------------------------- -->
+      <aside class="panel panel-left">
+        <!-- PROJECTS -->
+        <section class="section">
+          <div class="section-header">
+            <h2>Projects</h2>
+            <button class="btn-icon" id="add-project-btn" title="Add project">
+              ＋
+            </button>
+          </div>
+          <p class="selector-hint">Click to select for next timer</p>
+
+          <!-- Inline add/edit form (hidden by default) -->
+          <form class="inline-form hidden" id="project-form">
+            <input type="hidden" id="project-form-id" />
+            <input
+              type="text"
+              id="project-form-name"
+              maxlength="50"
+              placeholder="Project name"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-sm btn-primary">Save</button>
+            <button
+              type="button"
+              class="btn-sm btn-ghost"
+              id="project-form-cancel"
+            >
+              Cancel
+            </button>
+          </form>
+
+          <ul class="item-list" id="project-list">
+            <!-- populated by JS -->
+          </ul>
+        </section>
+
+        <!-- TASKS -->
+        <section class="section">
+          <div class="section-header">
+            <h2>Tasks</h2>
+            <button class="btn-icon" id="add-task-btn" title="Add task">
+              ＋
+            </button>
+          </div>
+
+          <!-- Inline add/edit form (hidden by default) -->
+          <form class="inline-form hidden" id="task-form">
+            <input type="hidden" id="task-form-id" />
+            <input
+              type="text"
+              id="task-form-name"
+              maxlength="50"
+              placeholder="Task name"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-sm btn-primary">Save</button>
+            <button
+              type="button"
+              class="btn-sm btn-ghost"
+              id="task-form-cancel"
+            >
+              Cancel
+            </button>
+          </form>
+
+          <ul class="item-list" id="task-list">
+            <!-- populated by JS -->
+          </ul>
+        </section>
+      </aside>
+
+      <!-- ---------------------------------------------------------------
+         CENTRE PANEL — Active Timer
+    --------------------------------------------------------------- -->
+      <main class="panel panel-centre">
+        <!-- IDLE state -->
+        <div id="timer-idle" class="timer-state">
+          <p class="timer-hint">
+            Select a project (optional), then click a task to start
+          </p>
+        </div>
+
+        <!-- ACTIVE state (running or paused) -->
+        <div id="timer-active" class="timer-state hidden">
+          <div class="timer-task-info">
+            <span id="timer-project-label" class="timer-project"></span>
+            <span id="timer-task-label" class="timer-task"></span>
+          </div>
+          <div id="timer-display" class="timer-display">00:00</div>
+          <div class="timer-controls">
+            <button class="btn btn-pause" id="btn-pause">Pause</button>
+            <button class="btn btn-resume hidden" id="btn-resume">
+              Resume
+            </button>
+            <button class="btn btn-stop" id="btn-stop">End</button>
+          </div>
+          <p id="timer-started-label" class="timer-started-label"></p>
+        </div>
+      </main>
+    </div>
+    <!-- /.layout -->
+
+    <!-- ================================================================
+       BOTTOM PANEL — Today's Totals
+  ================================================================ -->
+    <section class="panel panel-bottom">
+      <div class="section-header">
+        <h2>Today's totals</h2>
+        <button class="btn-sm btn-ghost" id="refresh-report-btn">
+          Refresh
+        </button>
+      </div>
+
+      <div class="report-grid">
+        <!-- Per task -->
+        <div class="report-block">
+          <h3>By task</h3>
+          <table class="report-table" id="report-by-task">
+            <thead>
+              <tr>
+                <th class="col-rank">#</th>
+                <th class="col-task">Task</th>
+                <th class="col-project">Project</th>
+                <th class="col-time">Time</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p class="report-empty hidden" id="report-by-task-empty">
+            No time recorded today.
+          </p>
+        </div>
+
+        <!-- Per project -->
+        <div class="report-block">
+          <h3>By project</h3>
+          <table class="report-table" id="report-by-project">
+            <thead>
+              <tr>
+                <th class="col-rank">#</th>
+                <th class="col-project">Project</th>
+                <th class="col-time">Time</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p class="report-empty hidden" id="report-by-project-empty">
+            No time recorded today.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+       CONFIRM DIALOG
+  ================================================================ -->
+    <div id="confirm-overlay" class="overlay hidden">
+      <div class="dialog">
+        <p id="confirm-message"></p>
+        <div class="dialog-actions">
+          <button class="btn btn-danger" id="confirm-ok">Delete</button>
+          <button class="btn btn-ghost" id="confirm-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+  </body>
+</html>
